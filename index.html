@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FxVault | Trade Levels</title>
+<style>
+:root{--bg:#101010;--panel:#1b1b1b;--line:#34302a;--gold:#c9a45c;--muted:#aaa;--green:#35b779;--red:#e36b6b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f5f2eb;font:15px Arial,sans-serif;padding:22px}
+.wrap{max-width:900px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+h1{font-size:23px;margin:0;color:var(--gold);letter-spacing:1px}.sub{color:var(--muted);font-size:13px;margin-top:6px}
+.count{color:var(--gold);font-size:13px}
+.panel,.trade{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:17px;margin-bottom:15px}
+.formgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}
+label{display:block;color:var(--muted);font-size:12px;margin:0 0 6px}
+input,select{width:100%;background:#111;border:1px solid #45413a;border-radius:8px;color:#fff;padding:12px;font-size:15px;min-width:0}
+input:focus,select:focus{outline:1px solid var(--gold);border-color:var(--gold)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+button{border:0;border-radius:8px;padding:10px 14px;font-weight:700;cursor:pointer;background:var(--gold);color:#17130c}
+button.secondary{background:#353535;color:#eee}button.danger{background:#492929;color:#ffbaba}button:disabled{opacity:.4;cursor:not-allowed}
+.tradehead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.pair{font-size:18px;font-weight:700;color:var(--gold)}.side{font-size:11px;padding:5px 8px;border-radius:20px;background:#303030;color:#ddd}
+.levels{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.level{background:#111;border-radius:8px;padding:10px}.level small{display:block;color:var(--muted);font-size:11px;margin-bottom:5px}.level strong{font-size:15px;overflow-wrap:anywhere}
+.tradebuttons{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}
+.empty{text-align:center;color:var(--muted);padding:28px 10px;border:1px dashed #48433a;border-radius:12px}
+.note{font-size:12px;color:var(--muted);margin-top:12px;line-height:1.5}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#292929;border:1px solid var(--gold);padding:10px 16px;border-radius:8px;display:none}
+@media(max-width:650px){body{padding:14px}.formgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.levels{grid-template-columns:1fr 1fr 1fr}.panel,.trade{padding:13px}}
+@media(max-width:380px){.levels{grid-template-columns:1fr}.formgrid{grid-template-columns:1fr 1fr}}
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;padding:20px;z-index:10}
+.modal-backdrop.show{display:flex}.modal{width:100%;max-width:360px;background:#202020;border:1px solid var(--gold);border-radius:13px;padding:20px;box-shadow:0 15px 50px #000}
+.modal h2{font-size:18px;color:var(--gold);margin:0 0 9px}.modal p{color:#ddd;line-height:1.5;margin:0 0 14px}
+.level{display:flex;flex-direction:column;gap:7px}.level strong{font-size:15px;overflow-wrap:anywhere}
+.copy-price{align-self:flex-start;padding:6px 9px;font-size:11px;background:#353535;color:#eee}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div><h1>FXVAULT TRADE LEVELS</h1><div class="sub">Save up to 5 currency-pair setups for quick editing and copying.</div></div>
+    <div class="count" id="count">0 / 5 SAVED</div>
+  </div>
+
+  <section class="panel">
+    <form id="tradeForm">
+      <div class="formgrid">
+        <div><label for="pair">CURRENCY PAIR</label><input id="pair" placeholder="e.g. EURUSD" maxlength="12" required></div>
+        <div><label for="direction">DIRECTION</label><select id="direction"><option>BUY</option><option>SELL</option></select></div>
+        <div><label for="entry">ENTRY PRICE</label><input id="entry" placeholder="e.g. 1.08500" required inputmode="decimal"></div>
+        <div><label for="tp">TAKE PROFIT (TP)</label><input id="tp" placeholder="e.g. 1.09000" required inputmode="decimal"></div>
+        <div><label for="sl">STOP LOSS (SL)</label><input id="sl" placeholder="e.g. 1.08200" required inputmode="decimal"></div>
+      </div>
+      <div class="actions">
+        <button type="submit" id="saveBtn">+ SAVE SETUP</button>
+        <button type="button" class="secondary" id="clearBtn">CLEAR FORM</button>
+      </div>
+      <div class="note">Your setups are saved in this browser on this device. Copy a single setup or copy all saved setups as text.</div>
+    </form>
+  </section>
+
+  <div class="top">
+    <strong>YOUR SAVED SETUPS</strong>
+    <button type="button" id="copyAll" class="secondary">COPY ALL</button>
+  </div>
+  <div id="list"></div>
+</div>
+<div class="toast" id="toast"></div>
+<div class="modal-backdrop" id="deleteModal" role="dialog" aria-modal="true" aria-labelledby="deleteTitle">
+  <div class="modal">
+    <h2 id="deleteTitle">Delete setup?</h2>
+    <p id="deleteMessage">Are you sure you want to delete this setup?</p>
+    <div class="actions">
+      <button type="button" class="secondary" id="cancelDelete">CANCEL</button>
+      <button type="button" class="danger" id="confirmDelete">OK, DELETE</button>
+    </div>
+  </div>
+</div>
+<script>
+const KEY='fxvault_trade_levels_v1';
+let trades=JSON.parse(localStorage.getItem(KEY)||'[]');
+let editing=null;
+const $=id=>document.getElementById(id);
+const fields=['pair','direction','entry','tp','sl'];
+function persist(){localStorage.setItem(KEY,JSON.stringify(trades));render()}
+function clean(v){return String(v).trim()}
+function tradeText(t){return `${t.pair} ${t.direction}\nEntry: ${t.entry}\nTP: ${t.tp}\nSL: ${t.sl}`}
+function notify(msg){$('toast').textContent=msg;$('toast').style.display='block';clearTimeout(notify.timer);notify.timer=setTimeout(()=>$('toast').style.display='none',1800)}
+async function copyText(text){try{await navigator.clipboard.writeText(text);notify('Copied to clipboard')}catch(e){const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();notify('Copied to clipboard')}}
+function resetForm(){ $('tradeForm').reset();editing=null;$('saveBtn').textContent='+ SAVE SETUP'}
+$('tradeForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ const t={};fields.forEach(f=>t[f]=clean($(f).value));
+ t.pair=t.pair.toUpperCase().replace(/\s/g,'');
+ if(!t.pair||!t.entry||!t.tp||!t.sl)return;
+ if(editing===null&&trades.length>=5){notify('Maximum of 5 setups reached');return}
+ if(editing===null)trades.push(t);else trades[editing]=t;
+ persist();resetForm();notify(editing===null?'Setup saved':'Setup updated');
+});
+$('clearBtn').addEventListener('click',resetForm);
+$('copyAll').addEventListener('click',()=>{if(!trades.length)return notify('No setups to copy');copyText(trades.map(tradeText).join('\n\n--------------------\n\n'))});
+function render(){
+ $('count').textContent=`${trades.length} / 5 SAVED`;
+ $('copyAll').disabled=!trades.length;
+ if(!trades.length){$('list').innerHTML='<div class="empty">No setups saved yet. Add your first currency pair above.</div>';return}
+ $('list').innerHTML=trades.map((t,i)=>`
+ <article class="trade">
+  <div class="tradehead"><div class="pair">${escapeHtml(t.pair)}</div><span class="side">${escapeHtml(t.direction)}</span></div>
+  <div class="levels">
+   <div class="level"><small>ENTRY</small><strong>${escapeHtml(t.entry)}</strong><button type="button" class="copy-price" onclick="copyPrice(${i},'entry')">COPY ENTRY</button></div>
+   <div class="level"><small>TAKE PROFIT</small><strong>${escapeHtml(t.tp)}</strong><button type="button" class="copy-price" onclick="copyPrice(${i},'tp')">COPY TP</button></div>
+   <div class="level"><small>STOP LOSS</small><strong>${escapeHtml(t.sl)}</strong><button type="button" class="copy-price" onclick="copyPrice(${i},'sl')">COPY SL</button></div>
+  </div>
+  <div class="tradebuttons">
+   <button type="button" onclick="copyOne(${i})">COPY</button>
+   <button type="button" class="secondary" onclick="editOne(${i})">EDIT</button>
+   <button type="button" class="danger" onclick="deleteOne(${i})">DELETE</button>
+  </div>
+ </article>`).join('');
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+window.copyOne=i=>copyText(tradeText(trades[i]));
+window.copyPrice=(i,field)=>copyText(trades[i][field]);
+let pendingDelete=null;
+window.deleteOne=i=>{
+ pendingDelete=i;
+ $('deleteMessage').textContent=`Are you sure you want to delete ${trades[i].pair}?`;
+ $('deleteModal').classList.add('show');
+};
+$('cancelDelete').addEventListener('click',()=>{
+ pendingDelete=null;
+ $('deleteModal').classList.remove('show');
+});
+$('confirmDelete').addEventListener('click',()=>{
+ if(pendingDelete===null)return;
+ const i=pendingDelete;
+ trades.splice(i,1);
+ if(editing===i)resetForm();else if(editing!==null&&editing>i)editing--;
+ pendingDelete=null;
+ $('deleteModal').classList.remove('show');
+ persist();
+ notify('Setup deleted');
+});
+$('deleteModal').addEventListener('click',e=>{
+ if(e.target===$('deleteModal')){
+  pendingDelete=null;
+  $('deleteModal').classList.remove('show');
+ }
+});
+window.editOne=i=>{editing=i;fields.forEach(f=>$(f).value=trades[i][f]);$('saveBtn').textContent='UPDATE SETUP';window.scrollTo({top:0,behavior:'smooth'})};
+render();
+</script>
+</body>
+</html>
